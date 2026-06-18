@@ -260,6 +260,10 @@ private:
         fcDbg(L"Skill %d set", mSkill.skillId);
         trace("wait skill %d done\n", mSkill.skillId);
         //next(&RunActor::sendMouseDown, 0);
+        // fix TP in town
+        if (mSkill.skillId == 54) {
+            *p_D2HasSelectedUnit = 0;
+        }
         sendMouseDown();
     }
 
