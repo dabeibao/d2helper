@@ -3,16 +3,19 @@
 #include <stdarg.h>
 #include <windows.h>
 #include "log.h"
+#include "loader.hpp"
 
 static FILE * log_file = stdout;
 static int log_level = LOG_LEVEL_INFO;
 
 int log_init(const char * name)
 {
-    FILE *      fp = fopen(name, "w");
+    char path[MAX_PATH];
+    getAbsoluteName(name, path, sizeof(path));
+    FILE *      fp = fopen(path, "w");
 
     if (fp == NULL) {
-        fprintf(stderr, "Failed to open %s for write\n", name);
+        fprintf(stderr, "Failed to open %s for write\n", path);
         return -1;
     }
 

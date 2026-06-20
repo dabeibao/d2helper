@@ -4,6 +4,7 @@
 #include <string>
 #include <direct.h>
 #include "loader.hpp"
+#include "log.h"
 
 #define CONFIG_FILE_NAME       "d2ext.ini"
 
@@ -13,16 +14,11 @@ public:
     CfgLoad(const char * iniFile = CONFIG_FILE_NAME)
     {
         char path[512];
-        bool ok = getAppDirectory(path, sizeof(path));
-        if (!ok) {
-            return;
-        }
+
+        getAbsoluteName(iniFile, path, sizeof(path));
+        log_trace("config file %s\n", path);
         std::string fileName(path);
-        if (fileName.size() == 0 || fileName.c_str()[fileName.size() - 1] != '\\') {
-            fileName += '\\';
-        }
-        fileName += iniFile;
-        mConfig.setFileName(fileName.c_str());
+        mConfig.setFileName(path);
     }
 
     static Config::Section      section(const char * sectionName)

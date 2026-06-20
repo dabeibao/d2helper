@@ -1,8 +1,11 @@
 #include <windows.h>
 #include <stdlib.h>
+#include <shlwapi.h>
 #include <stdio.h>
 #include "loader.hpp"
 #include "log.h"
+
+#pragma comment(lib, "shlwapi.lib")
 
 bool getDllPath(char *path, int size)
 {
@@ -34,6 +37,28 @@ bool getAppDirectory(char *path, int size)
         *div = '\0';
     }
     return true;
+}
+
+void getAbsoluteName(const char * name, char *output, int size)
+{
+    char path[MAX_PATH];
+    bool ok;
+
+    if (!PathIsRelativeA(name)) {
+        goto use_orig;
+    }
+
+    ok = getAppDirectory(path, sizeof(path));
+    if (!ok) {
+        goto use_orig;
+    }
+
+    snprintf(output, size, "%s\\%s", path, name);
+    return;
+
+use_orig:
+    snprintf(output, size, "%s", name);
+
 }
 
 HMODULE tryLoadDll(const char *name)
