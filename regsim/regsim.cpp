@@ -2,7 +2,7 @@
 #include <windows.h>
 #include <shlwapi.h>
 
-#include "Detour.hpp"
+#include "../detours/detours.h"
 #include "regsim.h"
 #include "KeyMap.hpp"
 #include "RegIni.hpp"
@@ -16,15 +16,50 @@
 #define REG_SIM_PRESET  "D2RegSimPre.ini"
 #define REG_SIM_FILE    "D2RegSim.ini"
 
+extern "C" {
+LONG (WINAPI * Real_RegOpenKeyExA)(HKEY a0,
+                                   LPCSTR a1,
+                                   DWORD a2,
+                                   REGSAM a3,
+                                   PHKEY a4) = RegOpenKeyExA;
+
+LONG (WINAPI * Real_RegOpenKeyExW)(HKEY a0,
+                                   LPCWSTR a1,
+                                   DWORD a2,
+                                   REGSAM a3,
+                                   PHKEY a4) = RegOpenKeyExW;
+
+LONG (WINAPI * Real_RegCreateKeyExA)(HKEY a0,
+                                     LPCSTR a1,
+                                     DWORD a2,
+                                     LPSTR a3,
+                                     DWORD a4,
+                                     REGSAM a5,
+                                     LPSECURITY_ATTRIBUTES a6,
+                                     PHKEY a7,
+                                     LPDWORD a8) = RegCreateKeyExA;
+
+LONG (WINAPI * Real_RegSetValueExA)(HKEY a0,
+                                    LPCSTR a1,
+                                    DWORD a2,
+                                    DWORD a3,
+                                    const BYTE* a4,
+                                    DWORD a5) = RegSetValueExA;
+
+LONG (WINAPI * Real_RegQueryValueExA)(HKEY a0,
+                                      LPCSTR a1,
+                                      LPDWORD a2,
+                                      LPDWORD a3,
+                                      LPBYTE a4,
+                                      LPDWORD a5) = RegQueryValueExA;
+
+LONG (WINAPI * Real_RegCloseKey)(HKEY a0) = RegCloseKey;
+
+
+}
+
 #define BLZ_KEY         "SOFTWARE\\Blizzard Entertainment\\Diablo II"
 #define BLZ_KEY_W       L"SOFTWARE\\Blizzard Entertainment\\Diablo II"
-
-static Detour<&RegOpenKeyExA> dtRegOpenKeyExA;
-static Detour<&RegOpenKeyExW> dtRegOpenKeyExW;
-static Detour<&RegCreateKeyExA> dtRegCreateKeyExA;
-static Detour<&RegSetValueExA> dtRegSetValueExA;
-static Detour<&RegQueryValueExA> dtRegQueryValueExA;
-static Detour<&RegCloseKey> dtRegCloseKey;
 
 static RegIni * gRegIni;
 static bool regFallbackEnabld = false;
@@ -80,7 +115,7 @@ static LONG WINAPI Mine_RegOpenKeyExA(HKEY      hKey,
                                       PHKEY     outKey)
 {
     log_debug("%s entered\n", __FUNCTION__);
-    LONG rv = dtRegOpenKeyExA.real(hKey, subKey, ulOptions, samDesired, outKey);
+    LONG rv = Real_RegOpenKeyExA(hKey, subKey, ulOptions, samDesired, outKey);
 
     if (rv != ERROR_SUCCESS) {
         return rv;
@@ -98,7 +133,7 @@ static LONG WINAPI Mine_RegOpenKeyExA(HKEY      hKey,
 LONG WINAPI Mine_RegOpenKeyExW(HKEY hKey, LPCWSTR lpSubKey, DWORD ulOptions, REGSAM samDesired, PHKEY phkResult)
 {
     log_debug("%s entered\n", __FUNCTION__);
-    LONG rv = dtRegOpenKeyExW.real(hKey, lpSubKey, ulOptions, samDesired, phkResult);
+    LONG rv = Real_RegOpenKeyExW(hKey, lpSubKey, ulOptions, samDesired, phkResult);
 
     if (rv != ERROR_SUCCESS) {
         return rv;
@@ -124,7 +159,7 @@ LONG WINAPI Mine_RegCreateKeyExA(HKEY           hKey,
     LONG        rv;
 
     log_debug("%s entered\n", __FUNCTION__);
-    rv = dtRegCreateKeyExA.real(hKey, lpSubKey, Reserved, lpClass, dwOptions, samDesired,
+    rv = Real_RegCreateKeyExA(hKey, lpSubKey, Reserved, lpClass, dwOptions, samDesired,
                               lpSecurityAttributes, phkResult, lpdwDisposition);
     if (rv != ERROR_SUCCESS) {
         return rv;
@@ -156,7 +191,7 @@ LONG WINAPI Mine_RegSetValueExA(HKEY hKey, LPCSTR lpValueName, DWORD Reserved,
         log_verbose("RegSetValueExA key %p value %hs fallback\n", hKey, lpValueName);
     }
 
-    rv = dtRegSetValueExA.real(hKey, lpValueName, Reserved, dwType, lpData, cbData);
+    rv = Real_RegSetValueExA(hKey, lpValueName, Reserved, dwType, lpData, cbData);
 
     log_debug("RegSetValueExA key %p value %hs type %lu size %lu\n",
               hKey, lpValueName, dwType, cbData);
@@ -173,7 +208,7 @@ LONG WINAPI Mine_RegCloseKey(HKEY hKey)
         KeyMap::inst().remove(hKey);
         log_verbose("RegCloseKey from Blz key %p pool %u\n", hKey, KeyMap::inst().size());
     }
-    rv = dtRegCloseKey.real(hKey);
+    rv = Real_RegCloseKey(hKey);
     log_debug("RegCloseKey key %p, pool %u\n", hKey, KeyMap::inst().size());
 
     return rv;
@@ -211,7 +246,7 @@ LONG WINAPI Mine_RegQueryValueExA(HKEY hKey, LPCSTR lpValueName, LPDWORD lpReser
         log_verbose("RegQueryValueExA key %p value %hs fallback\n", hKey, lpValueName);
     }
 
-    rv = dtRegQueryValueExA.real(hKey, lpValueName, lpReserved, lpType, lpData, lpcbData);
+    rv = Real_RegQueryValueExA(hKey, lpValueName, lpReserved, lpType, lpData, lpcbData);
 
     log_debug("RegQueryValueExA key %p value %hs type %lu data size %lu rv %lu\n",
               hKey, lpValueName, getInt(lpType), getInt(lpcbData), rv);
@@ -219,15 +254,14 @@ LONG WINAPI Mine_RegQueryValueExA(HKEY hKey, LPCSTR lpValueName, LPDWORD lpReser
     return rv;
 }
 
-// #define ATTACH(x)       DetourAttach(&(PVOID&)Real_##x, (PVOID)Mine_##x)
-// #define DETACH(x)       DetourDetach(&(PVOID&)Real_##x, (PVOID)Mine_##x)
-
-#define ATTACH(x)       dt##x.attach(Mine_##x, 5)
-#define DETACH(x)       dt##x.detach()
+#define ATTACH(x)       DetourAttach(&(PVOID&)Real_##x, (PVOID)Mine_##x)
+#define DETACH(x)       DetourDetach(&(PVOID&)Real_##x, (PVOID)Mine_##x)
 
 static void attachDetours()
 {
     log_verbose("Install Detours\n");
+    DetourTransactionBegin();
+    DetourUpdateThread(GetCurrentThread());
 
     ATTACH(RegOpenKeyExA);
     ATTACH(RegOpenKeyExW);
@@ -236,12 +270,15 @@ static void attachDetours()
     ATTACH(RegQueryValueExA);
     ATTACH(RegCloseKey);
 
+    DetourTransactionCommit();
     log_verbose("Install Detours done\n");
 }
 
 static void detachDetours()
 {
     log_verbose("Uninstall Detours\n");
+    DetourTransactionBegin();
+    DetourUpdateThread(GetCurrentThread());
 
     DETACH(RegOpenKeyExA);
     DETACH(RegOpenKeyExW);
@@ -249,6 +286,8 @@ static void detachDetours()
     DETACH(RegSetValueExA);
     DETACH(RegQueryValueExA);
     DETACH(RegCloseKey);
+
+    DetourTransactionCommit();
 }
 
 static bool regsimIsInited;

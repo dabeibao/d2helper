@@ -40,7 +40,7 @@ option(WITH_REGSIM "Enable registry sandbox" ON)
 add_subdirectory(D2Dll)
 add_subdirectory(common)
 add_subdirectory(modules)
-#add_subdirectory(detours)
+add_subdirectory(detours)
 
 add_library(d2helper SHARED
     DllMain.cpp
