@@ -4,7 +4,6 @@
 #include <string>
 #include <direct.h>
 #include "loader.hpp"
-#include "log.h"
 
 #define CONFIG_FILE_NAME       "d2ext.ini"
 
@@ -16,7 +15,6 @@ public:
         char path[512];
 
         getAbsoluteName(iniFile, path, sizeof(path));
-        log_trace("config file %s\n", path);
         std::string fileName(path);
         mConfig.setFileName(path);
     }

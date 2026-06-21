@@ -169,9 +169,13 @@ BOOL Install()
 {
     config_t    config;
 
-    log_init("d2helper.log");
     config_load(&config);
+    if (!config.is_enable) {
+        OutputDebugStringA("Helper disabled");
+        return false;
+    }
 
+    log_init("d2helper.log");
     if (config.is_verbose) {
         log_trace("Set trace level to verbose\n");
         log_set_verbose();
