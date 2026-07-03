@@ -18,9 +18,11 @@ add_compile_options(
     /Gy                     # Function-level linking (enables ICF)
     /Gw                     # Enable data-level COMDAT folding
     /GR-                    # Disable RTTI
+    /GS-                    # No stack cookies
+    /sdl-                   # turn off sdl
     /fp:fast                # Fast floating-point math
     /D_HAS_EXCEPTIONS=0
-    /EHs-c-                 # Disable exceptions
+    /EHsc-                  # Disable exceptions
     /MD                     # Multithreaded DLL runtime
     /arch:SSE2              # SSE2 for 32-bit target
 

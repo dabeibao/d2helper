@@ -2,7 +2,7 @@
 #include <windows.h>
 #include <shlwapi.h>
 
-#include "../detours/detours.h"
+#include "MinHook.h"
 #include "regsim.h"
 #include "KeyMap.hpp"
 #include "RegIni.hpp"
@@ -254,14 +254,26 @@ LONG WINAPI Mine_RegQueryValueExA(HKEY hKey, LPCSTR lpValueName, LPDWORD lpReser
     return rv;
 }
 
-#define ATTACH(x)       DetourAttach(&(PVOID&)Real_##x, (PVOID)Mine_##x)
-#define DETACH(x)       DetourDetach(&(PVOID&)Real_##x, (PVOID)Mine_##x)
+//#define ATTACH(x)       DetourAttach(&(PVOID&)Real_##x, (PVOID)Mine_##x)
+//#define DETACH(x)       DetourDetach(&(PVOID&)Real_##x, (PVOID)Mine_##x)
+
+static inline void doDetour(void * target, void * detour, void **orig)
+{
+    auto status = MH_CreateHook(target, detour, orig);
+    if (status != MH_OK) {
+        log_verbose("Hook %p return %s\n", target, MH_StatusToString(status));
+        return;
+    }
+    MH_QueueEnableHook(target);
+}
+
+#define ATTACH(x)       doDetour((void *)x, (void *)Mine_##x, (void**)&Real_##x)
+#define DETACH(x)       MH_RemoveHook((void *)x)
 
 static void attachDetours()
 {
     log_verbose("Install Detours\n");
-    DetourTransactionBegin();
-    DetourUpdateThread(GetCurrentThread());
+    MH_Initialize();
 
     ATTACH(RegOpenKeyExA);
     ATTACH(RegOpenKeyExW);
@@ -270,15 +282,13 @@ static void attachDetours()
     ATTACH(RegQueryValueExA);
     ATTACH(RegCloseKey);
 
-    DetourTransactionCommit();
+    MH_ApplyQueued();
     log_verbose("Install Detours done\n");
 }
 
 static void detachDetours()
 {
     log_verbose("Uninstall Detours\n");
-    DetourTransactionBegin();
-    DetourUpdateThread(GetCurrentThread());
 
     DETACH(RegOpenKeyExA);
     DETACH(RegOpenKeyExW);
@@ -287,7 +297,7 @@ static void detachDetours()
     DETACH(RegQueryValueExA);
     DETACH(RegCloseKey);
 
-    DetourTransactionCommit();
+    MH_Uninitialize();
 }
 
 static bool regsimIsInited;
