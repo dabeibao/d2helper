@@ -302,9 +302,12 @@ private:
             PD2Click(isLeft()? PD2ClickType::Left : PD2ClickType::Right, isShift, MOUSE_POS->x, MOUSE_POS->y);
             return;
         }
-        return mouseDownWithClickMap(isShift);
 
         #if 0
+        return mouseDownWithClickMap(isShift);
+
+        #else
+
         // By default prefer sendMessage hack. It is more stable (so far...)
         if (!isShift) {
             mouseDownWithMessage();
