@@ -43,7 +43,7 @@ struct SkillTime {
 };
 
 #define fcDbg(fmt, ...)         do { if (fastCastDebug) D2Util::showInfo(fmt, ##__VA_ARGS__); } while(0)
-#define trace(fmt, ...)         do { if (fastCastDebug) log_trace("%s:" fmt, __FUNCTION__, ##__VA_ARGS__); log_flush(); } while (0)
+#define trace(fmt, ...)         do { if (fastCastDebug) { log_trace("%s:" fmt, __FUNCTION__, ##__VA_ARGS__); log_flush(); } } while (0)
 
 #define MIN_REPEAT_DELAY        (50)
 #define DEFAULT_REPEAT_DELAY    (100)
@@ -748,12 +748,19 @@ public:
         mRepeatSkill.clear();
         auto f = [this](Event::Type, DWORD, DWORD) { clearAll(); };
         Event::add(Event::GameEnd, f);
-        if (fastCastRepeatStopMode & FastCastRepeatStopOnLeftMouse) {
-            Event::add(Event::LeftMouseDown, f);
-        }
-        if (fastCastRepeatStopMode & FastCastRepeatStopOnRightMouse) {
-            Event::add(Event::RightMouseDown, f);
-        }
+        // stopMode is loaded from the config after this singleton is constructed.
+        // Check it when the event fires, so the configured value is honored
+        // (and so a reload can change it).
+        Event::add(Event::LeftMouseDown, [this](Event::Type, DWORD, DWORD) {
+            if (fastCastRepeatStopMode & FastCastRepeatStopOnLeftMouse) {
+                clearAll();
+            }
+        });
+        Event::add(Event::RightMouseDown, [this](Event::Type, DWORD, DWORD) {
+            if (fastCastRepeatStopMode & FastCastRepeatStopOnRightMouse) {
+                clearAll();
+            }
+        });
     }
 
     static RepeatSkillTask& inst()
@@ -1237,7 +1244,7 @@ static int fastCastModuleInstall()
 {
     FastCastActor::inst();
     RepeatSkillTask::inst();
-    RepeatSkillTask::inst();
+    RepeatKeyTask::inst();
 
     fastCastRegister();
 

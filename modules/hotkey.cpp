@@ -58,7 +58,7 @@ static bool getCtrlKey(const std::string&s, uint32_t * func)
         {"enter",       VK_RETURN},
         {"cap",         VK_CAPITAL},
         {"pgup",        VK_PRIOR},
-        {"pgdn",        VK_DOWN},
+        {"pgdn",        VK_NEXT},
         {"prtsc",       VK_PRINT},
         {"=",           VK_OEM_PLUS},
         {",",           VK_OEM_COMMA},

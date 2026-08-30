@@ -56,7 +56,7 @@ void FillLocalBYTES(DWORD pAddress, BYTE ch, int len)
 	BYTE *buf1 = new BYTE[len];
 	memset(buf1, ch, len);
 	WriteLocalBYTES(pAddress, buf1, len);
-	delete buf1;
+	delete[] buf1;
 }
 
 DWORD ReadLocalDWORD(DWORD pAddress)

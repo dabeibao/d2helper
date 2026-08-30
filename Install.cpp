@@ -81,7 +81,7 @@ void uninstallPatch(Patcher * patch)
         return;
     }
     WriteLocalBYTES(patch->patchedAddr, patch->oldCode, patch->len);
-    delete patch->oldCode;
+    delete[] patch->oldCode;
 }
 
 BOOL InstallD2Patchs(Patch_t* pPatchStart, Patch_t* pPatchEnd)
@@ -109,7 +109,7 @@ void RemoveD2Patchs(Patch_t* pPatchStart, Patch_t* pPatchEnd)
   while( p<pPatchEnd) {
     if (p->oldcode && *(p->fEnable) ){
       WriteLocalBYTES(p->addr, p->oldcode, p->len);
-      delete p->oldcode;
+      delete[] p->oldcode;
     }
     p++;
   }

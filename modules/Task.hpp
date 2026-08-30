@@ -3,6 +3,7 @@
 #include <functional>
 #include <windows.h>
 #include "Timer.hpp"
+#include "log.h"
 
 class Task {
 public:
@@ -76,8 +77,7 @@ protected:
         if (handler) {
             (this->*handler)();
         } else {
-            volatile int * n = nullptr;
-            *n = 1;
+            log_warn("Task %p executed without state\n", this);
         }
     }
 

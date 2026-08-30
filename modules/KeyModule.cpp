@@ -289,6 +289,7 @@ static void keyModuleReload()
 {
     memset(validKeyConfigs, 0, sizeof(validKeyConfigs));
     memset(hotkeyConfig, 0, sizeof(hotkeyConfig));
+    memset(keyPreFunc, 0, sizeof(keyPreFunc));
     loadKeyConfig();
 }
 
