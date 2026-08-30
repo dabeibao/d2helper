@@ -22,7 +22,8 @@ add_compile_options(
     /sdl-                   # turn off sdl
     /fp:fast                # Fast floating-point math
     /D_HAS_EXCEPTIONS=0
-    /EHsc-                  # Disable exceptions
+    /EHs-                   # Disable exceptions
+    /EHc-                   # Disable exceptions
     /MD                     # Multithreaded DLL runtime
     /arch:SSE2              # SSE2 for 32-bit target
 
