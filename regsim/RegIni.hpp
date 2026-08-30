@@ -45,9 +45,9 @@ public:
             const char * prefix = type == REG_BINARY? hexPrefix() : mszPrefix();
             std::string s;
             if (data != nullptr) {
-                s = prefix;
-            } else {
                 s = dataToIniHex((const char *)data, size, prefix);
+            } else {
+                s = prefix;
             }
             section.save(key, s);
             log_verbose("Save: %s -> %s\n", key, s.c_str());
@@ -104,7 +104,14 @@ public:
             }
             if (data != NULL) {
                 std::string     s(out.begin(), out.end());
-                *(DWORD *)data = std::stoul(s);
+                bool            ok;
+                *(DWORD *)data = (DWORD)helper::toInt(s, &ok);
+                if (!ok) {
+                    log_warn("load: %s '%s' is not a valid dword\n", key, s.c_str());
+                    SET_VALUE(type, 0);
+                    SET_VALUE(outSize, 0);
+                    return ERROR_FILE_NOT_FOUND;
+                }
                 log_verbose("load: %s -> %lu\n", key, *(DWORD *)data);
             }
             return ERROR_SUCCESS;
@@ -153,6 +160,9 @@ private:
         std::string             hexString;
         static const char       map[] = "0123456789ABCDEF";
 
+        if (size == 0) {
+            return hexString;
+        }
         hexString.reserve(2 * size + size - 1);
         for (unsigned int i = 0; i < size; i += 1) {
             unsigned char       c0 = value[i] & 0xf;
