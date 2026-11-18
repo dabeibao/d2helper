@@ -11,8 +11,8 @@ typedef enum D2Version {
   UNKNOWN = -1,
 } eGameVersion;
 
-enum DllBase { //Ϊ���ҷ���෽��,
-               //��ȫ��ַ��ʽ���庯����ַ��������Ҫע��˴���ֵ�뷴����ļ��ж�Ӧ
+enum DllBase { //为查找反汇编方便,
+               //以全地址方式定义函数地址，所以需要注意此处基值与反汇编文件中对应
     DLLBASE_D2CLIENT = 0x6FAB0000,
     DLLBASE_D2COMMON = 0x6FD50000,
     DLLBASE_D2GFX = 0x6FA80000,
@@ -22,7 +22,7 @@ enum DllBase { //Ϊ���ҷ���෽��,
     DLLBASE_D2MULTI = 0x6F9D0000,
     DLLBASE_BNCLIENT = 0x6FF20000,
     DLLBASE_D2NET = 0x6FBF0000,
-    DLLBASE_STORM = 0x6FFB0000, // 6FBF0000  , ��D2NET��ͻ���޸�ֵ
+    DLLBASE_STORM = 0x6FFB0000, // 6FBF0000  , 与D2NET冲突，修改值
     DLLBASE_FOG = 0x6FF50000,
     DLLBASE_D2GAME = 0x6FC20000,
     DLLBASE_D2LAUNCH = 0x6FA40000,

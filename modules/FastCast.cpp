@@ -48,6 +48,13 @@ struct SkillTime {
 #define MIN_REPEAT_DELAY        (50)
 #define DEFAULT_REPEAT_DELAY    (100)
 
+// Game-start protection window (ms): hackmap's prebuffer switches the
+// right skill right after game entry. The first PREBUFF_WINDOW_MS of a
+// game must not trigger our skill restore - it would both fight the
+// prebuffer and write back the temporary skill that save() may have
+// latched as the "original". See RestoreTask::beginCast/sendRestore.
+#define PREBUFF_WINDOW_MS       (2000ULL)
+
 enum {
     FastCastRepeatStopOnOtherSkill      = (1 << 0),
     FastCastRepeatStopOnLeftMouse       = (1 << 1),
@@ -69,6 +76,10 @@ static bool fastCastRepeatEnbled;
 static uint32_t fastCastRepeatToggleKey = Hotkey::Invalid;
 static uint32_t fastCastRepeatDelay = DEFAULT_REPEAT_DELAY;
 static uint32_t fastCastRepeatStopMode = FastCastRepeatStopModeDefault;
+
+// GetTickCount64() at Event::GameStart (0 = no game seen yet); reset on
+// every GameStart. Used only by RestoreTask::beginCast (window above).
+static uint64_t s_gameStartTick;
 
 static const std::set<int> defFastCastAttackSkills = {
     0,
@@ -116,37 +127,51 @@ static WNDPROC getOrigProc(HWND hwnd)
     classNameLen = GetClassName(hwnd, &className[0], sizeof(className) / sizeof(className[0]));
     if (classNameLen == 0) {
         trace("Failed to get class name\n");
-        return FALSE;
+        return NULL;
     }
     if (!GetClassInfo(hInst, className, &classInfo)) {
         trace("Failed to get class info\n");
-        return FALSE;
+        return NULL;
     }
     orig = classInfo.lpfnWndProc;
     trace("Orig proc: %p\n", orig);
     return orig;
 }
 
+// Deliver a message straight to the game's original window procedure.
+//
+// This deliberately does NOT use SendMessageA.  Widescreen wrappers (D2DX,
+// and PD2's own handler) install a window subclass that rescales OS mouse
+// coordinates from window space into the game's coordinate space.  The
+// coordinates we feed in are already game-space (MOUSE_POS), so going through
+// that subclass would scale them a second time and the click would land in
+// the wrong place.  Calling the original class proc bypasses every subclass
+// (including the one KeyModule installs, so a synthetic mouse-up is not seen
+// as a real click by the rest of the helper).
+//
+// The class lookup is retried while it fails instead of latching a permanent
+// SendMessageA fallback.
 __declspec(noinline)
-LRESULT WINAPI mySendMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+LRESULT WINAPI callOrigWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     static WNDPROC      origProc;
-    static BOOL         isGot;
-
-    LRESULT             ret;
 
     trace("Get message 0x%x param 0x%x 0x%x\n", msg, wParam, lParam);
-    if (!isGot) {
+    if (origProc == NULL) {
         origProc = getOrigProc(hWnd);
-        isGot = TRUE;
     }
     if (origProc != NULL) {
-        ret = CallWindowProcA(origProc, hWnd, msg, wParam, lParam);
-    } else {
-        ret = SendMessageA(hWnd, msg, wParam, lParam);
+        return CallWindowProcA(origProc, hWnd, msg, wParam, lParam);
     }
+    return SendMessageA(hWnd, msg, wParam, lParam);
+}
 
-    return ret;
+// Pack a client-space point the way WM_LBUTTONDOWN/UP expect it.  Truncating
+// to 16 bits first keeps a negative/garbage coordinate from bleeding into
+// the other axis.
+static LPARAM makeMouseLParam(int x, int y)
+{
+    return (LPARAM)((DWORD)(WORD)x | ((DWORD)(WORD)y << 16));
 }
 
 
@@ -303,39 +328,43 @@ private:
             return;
         }
 
-        #if 0
-        return mouseDownWithClickMap(isShift);
-
-        #else
-
         // By default prefer sendMessage hack. It is more stable (so far...)
         if (!isShift) {
             mouseDownWithMessage();
             return;
         }
 
-        int holdKey = D2Util::getHoldKey();
-        if (holdKey == -1) {
-            // user doesn't set the hold key.
-            // Need to use clickMap
+        if (!D2Util::hasStandStill()) {
+            // The native stand-still setter is not available; fall back to the
+            // scale-safe ClickMap path, which takes the flag directly.
             return mouseDownWithClickMap(isShift);
         }
 
-        DefSubclassProc(origD2Hwnd, WM_KEYDOWN, holdKey, 0);
+        // Casting/aura skills need the stand-still flag so the player stays
+        // put.  The game reads it from its own global while dispatching the
+        // mouse-down message, so set it directly.  This avoids synthesising
+        // the hold key, which required a key binding and two extra window
+        // messages per cast, and only touches the flag when it is not already
+        // set (e.g. the player is physically holding the key).
+        bool wasStandStill = D2Util::getStandStill();
+        if (!wasStandStill) {
+            D2Util::setStandStill(true);
+        }
         mouseDownWithMessage();
-        DefSubclassProc(origD2Hwnd, WM_KEYUP, holdKey, 0);
-        #endif
+        if (!wasStandStill) {
+            D2Util::setStandStill(false);
+        }
     }
 
     void mouseDownWithMessage()
     {
-        DWORD pos = ((DWORD)MOUSE_POS->x) | (((DWORD)MOUSE_POS->y) << 16);
+        LPARAM pos = makeMouseLParam(MOUSE_POS->x, MOUSE_POS->y);
         if (isLeft()) {
-            mySendMessage(origD2Hwnd, WM_LBUTTONDOWN, MK_LBUTTON, pos);
-            mySendMessage(origD2Hwnd, WM_LBUTTONUP, MK_LBUTTON, pos);
+            callOrigWndProc(origD2Hwnd, WM_LBUTTONDOWN, MK_LBUTTON, pos);
+            callOrigWndProc(origD2Hwnd, WM_LBUTTONUP, MK_LBUTTON, pos);
         } else {
-            mySendMessage(origD2Hwnd, WM_RBUTTONDOWN, MK_RBUTTON, pos);
-            mySendMessage(origD2Hwnd, WM_RBUTTONUP, MK_RBUTTON, pos);
+            callOrigWndProc(origD2Hwnd, WM_RBUTTONDOWN, MK_RBUTTON, pos);
+            callOrigWndProc(origD2Hwnd, WM_RBUTTONUP, MK_RBUTTON, pos);
         }
     }
 
@@ -348,8 +377,8 @@ private:
             // clickMap won't release the click until a delay is introduced.
             // but adding a delay will cause skill icon to blink.
             // Use the SendMessage trick instead
-            DWORD pos = ((DWORD)MOUSE_POS->x) | (((DWORD)MOUSE_POS->y) << 16);
-            mySendMessage(origD2Hwnd, WM_LBUTTONUP, MK_LBUTTON, pos);
+            LPARAM pos = makeMouseLParam(MOUSE_POS->x, MOUSE_POS->y);
+            callOrigWndProc(origD2Hwnd, WM_LBUTTONUP, MK_LBUTTON, pos);
             //D2Util::sendClick(D2Util::LeftUp, MOUSE_POS->x, MOUSE_POS->y, false);
         } else {
             D2Util::sendClick(D2Util::RightDown, MOUSE_POS->x, MOUSE_POS->y, false);
@@ -371,7 +400,8 @@ private:
 class RestoreTask: public Task {
 public:
     RestoreTask(bool isLeft):
-        mIsLeft(isLeft), mIsMonitoring(false), mOrigSkillId(-1), mCurrentSwitch(0xff)
+        mIsLeft(isLeft), mIsMonitoring(false), mOrigSkillId(-1),
+        mCastSkillId(-1), mProtected(false), mCurrentSwitch(0xff)
     {
     }
 
@@ -379,11 +409,25 @@ public:
     {
         cancel();
         mOrigSkillId = -1;
+        mCastSkillId = -1;
+        mProtected = false;
     }
 
     const char *        getType()
     {
         return mIsLeft? "LEFT" : "RIGHT";
+    }
+
+    /* Called once per cast, before save(): remembers the skill this cast
+     * sets and whether the cast started inside the game-start protection
+     * window. Per-cast on purpose: sendRestore can run after the window
+     * (charge waits 600ms, restores retry) and the aura re-save must not
+     * recompute the flag. */
+    void                beginCast(int castSkill)
+    {
+        mCastSkillId = castSkill;
+        mProtected = s_gameStartTick != 0
+            && (GetTickCount64() - s_gameStartTick) < PREBUFF_WINDOW_MS;
     }
 
     void                save(bool isForce)
@@ -490,6 +534,27 @@ private:
             return finishRestore();
         }
 
+        /* Game-start window: hackmap's prebuffer is switching the skill.
+         * If the current value is neither our saved original nor the
+         * skill this cast set, it is the prebuffer's temporary skill -
+         * leave it alone. Otherwise do the one-shot restore and stop:
+         * no 3s/30s monitor inside the window. finishRestore() also
+         * clears the latch so it cannot come back on a later cast. */
+        if (mProtected) {
+            int cur = getSkillId();
+            if (cur != mOrigSkillId && cur != mCastSkillId) {
+                trace("%s: prebuff window, foreign skill %d (orig %d cast %d), skip",
+                      getType(), cur, mOrigSkillId, mCastSkillId);
+                return finishRestore();
+            }
+            if (cur != mOrigSkillId) {
+                trace("%s: prebuff window, one-shot restore %d (cur %d)",
+                      getType(), mOrigSkillId, cur);
+                setSkillId(mOrigSkillId);
+            }
+            return finishRestore();
+        }
+
         if (mTime.elapsed() >= 60000) {
             // give up after 60 seconds
             trace("%s: Restore failed after 60 seconds", getType());
@@ -525,6 +590,8 @@ private:
         trace("%s: Restore DONE", getType());
         mIsMonitoring = false;
         mOrigSkillId = -1;
+        mCastSkillId = -1;
+        mProtected = false;
         done();
     }
 
@@ -537,6 +604,8 @@ private:
     bool                mIsLeft;
     bool                mIsMonitoring;
     int                 mOrigSkillId;
+    int                 mCastSkillId;
+    bool                mProtected;
     BYTE                mCurrentSwitch;
     ElapsedTime         mTime;
 };
@@ -564,7 +633,13 @@ public:
     FastCastActor(): mState(Idle), mCrankCount(0),
                      mRestoreTasks{Right, Left}
     {
-        auto f = [this](Event::Type, DWORD, DWORD) { stop(); };
+        auto f = [this](Event::Type type, DWORD, DWORD) {
+            stop();
+            if (type == Event::GameStart) {
+                // every game gets a fresh prebuff protection window
+                s_gameStartTick = GetTickCount64();
+            }
+        };
         Event::add(Event::GameStart, f);
         Event::add(Event::GameEnd, f);
 
@@ -669,6 +744,10 @@ private:
     {
         mCurrentSkill = mPendingSkills.front();
         mPendingSkills.pop_front();
+
+        // per-cast: remember the skill we are about to set and whether
+        // this cast started inside the game-start protection window
+        mRestoreTasks[getRestoreIndex()].beginCast(mCurrentSkill.skillId);
 
         saveSkill(false);
 

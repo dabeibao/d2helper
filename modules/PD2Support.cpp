@@ -1,6 +1,5 @@
 #include <cstdint>
 #include "Define.h"
-#include "Event.hpp"
 #include "HelpFunc.h"
 #include "PD2Support.hpp"
 #include "D2Utils.hpp"
@@ -15,13 +14,44 @@ static double PD2Xscale = 1.0;
 static double PD2YScale = 1.0;
 static D2_KEY_TABLE * pd2KeyTab = nullptr;
 
-static void PD2SetupScale()
+// Recompute the game-screen -> client-window scale lazily.  It used to be
+// computed once on GameStart, so an in-game resize (or a resolution change)
+// left it stale and every subsequent click landed at the wrong place.
+// Comparing the cached client/screen size keeps this to one GetClientRect
+// per click and a no-op when nothing changed.
+static void PD2UpdateScale()
 {
     auto hWnd = D2GetHwnd();
+    if (hWnd == nullptr) {
+        return;
+    }
+
     RECT rClient;
-    GetClientRect(hWnd, &rClient);
-    auto width = rClient.right - rClient.left;
-    auto height = rClient.bottom - rClient.top;
+    if (!GetClientRect(hWnd, &rClient)) {
+        return;
+    }
+
+    int width = rClient.right - rClient.left;
+    int height = rClient.bottom - rClient.top;
+
+    static int lastWidth = -1;
+    static int lastHeight = -1;
+    static int lastScreenX = -1;
+    static int lastScreenY = -1;
+
+    if (width == lastWidth && height == lastHeight &&
+        SCREENSIZE.x == lastScreenX && SCREENSIZE.y == lastScreenY) {
+        return;
+    }
+    lastWidth = width;
+    lastHeight = height;
+    lastScreenX = SCREENSIZE.x;
+    lastScreenY = SCREENSIZE.y;
+
+    if (SCREENSIZE.x <= 0 || SCREENSIZE.y <= 0) {
+        return;
+    }
+
     auto xScale = width * 1.0 / SCREENSIZE.x;
     auto yScale = height * 1.0 / SCREENSIZE.y;
 
@@ -34,6 +64,8 @@ static void PD2SetupScale()
 
 static DWORD mapToHwndPos(int x, int y)
 {
+    PD2UpdateScale();
+
     DWORD wx = (DWORD)(x * PD2Xscale);
     DWORD wy = (DWORD)(y * PD2YScale);
 
@@ -118,14 +150,6 @@ static bool PD2SetupHook(uintptr_t keyTabOffset)
     auto ptr = *(uintptr_t *)offset;
     pd2KeyTab = (D2_KEY_TABLE *)ptr;
     ///log_trace("PD2 key tab: %p\n", pd2KeyTab);
-
-    static bool isAdded;
-    if (!isAdded) {
-        Event::add(Event::GameStart, [](Event::Type, DWORD, DWORD) {
-            PD2SetupScale();
-        });
-        isAdded = true;
-    }
 
     return true;
 }

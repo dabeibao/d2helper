@@ -94,6 +94,28 @@ inline int getHoldKey()
     return -1;
 }
 
+// The "stand still" state that the game normally toggles while the hold
+// key is pressed.  Exposing it lets us force it for the duration of a
+// single synthetic click without needing a key binding.
+inline bool hasStandStill()
+{
+    return D2GetPlayerHold != nullptr && D2PlayerHoldStart != nullptr && D2PlayerHoldDone != nullptr;
+}
+
+inline bool getStandStill()
+{
+    return D2GetPlayerHold() != 0;
+}
+
+inline void setStandStill(bool active)
+{
+    if (active) {
+        D2PlayerHoldStart();
+    } else {
+        D2PlayerHoldDone();
+    }
+}
+
 inline void activeItem(UnitAny * item, WORD x, WORD y)
 {
     BYTE    packet[13] = { 0x20,};
@@ -124,8 +146,10 @@ enum {
 
 inline void sendClick(ClickType clickType, int screenX, int screenY, bool isShift)
 {
+    // Mirror D2CLIENT_GetClickFlags: run/always-run share bit 8, stand-still
+    // is bit 4.
     int flags = isShift? 0x04 : 0;
-    if (*p_D2AlwaysRun) {
+    if (*p_D2RunFlag || *p_D2AlwaysRun) {
         flags |= 0x08;
     }
     D2ClickMap(clickType, screenX, screenY, flags);

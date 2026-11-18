@@ -25,7 +25,6 @@ struct KeyConfig {
     bool                (*func)(KeyConfig * config);
 };
 
-static bool doTransmute(KeyConfig * config);
 static bool doReload(KeyConfig * config);
 
 // dll base: 5CC10000
@@ -44,41 +43,12 @@ static bool doReload(KeyConfig * config);
 
 static KeyConfig keyConfigs[] = {
     {"reload", 0, doReload,},
-    { "transmute", 0, doTransmute,}
 };
 
 static HotkeyConfig hotkeyConfig[8];
 static KeyFunc keyPreFunc[8];
 
 static KeyConfig* validKeyConfigs[1024];
-
-#define D2TXTCODE(x) ( ((x)&0xff)<<24 | ((x)>>8&0xff)<<16 | ((x)>>16&0xff)<<8 | ((x)>>24&0xff) )
-
-static DWORD blockMouseStart;
-static bool doTransmute(KeyConfig * )
-{
-    if (PLAYER == nullptr || PLAYER->pInventory == nullptr) {
-        return false;
-    }
-    if (GetTickCount() - blockMouseStart < 100) {
-        return false;
-    }
-    DWORD v = D2CheckUiStatus(UIVAR_CUBE);
-
-    log_verbose("CUBE is open: %d\n", v);
-    if (v == 0) {
-        return false;
-    }
-    UnitAny * item = PLAYER->pInventory->pCursorItem;
-    if (item != nullptr) {
-        D2Util::showVerbose(L"Some Item On HAND!");
-        return false;
-    }
-    D2Transmute();
-    //BYTE packet[7] = { 0x4f, 0x18, };
-    //D2SendPacket(sizeof(packet), 1, packet);
-    return true;
-}
 
 static bool doReload(KeyConfig *)
 {
@@ -244,7 +214,6 @@ LRESULT CALLBACK keyModuleEvent(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
     switch (uMsg) {
     case WM_LBUTTONDOWN:
-        blockMouseStart = GetTickCount();
         Event::trigger(Event::LeftMouseDown, wParam, lParam);
         break;
     case WM_RBUTTONDOWN:

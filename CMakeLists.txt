@@ -8,7 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_BUILD_TYPE Release)
 
 set(CMAKE_CXX_FLAGS "/DNDEBUG")
-add_compile_options(/W3 /WX /Zi /wd4819 /D_CRT_SECURE_NO_WARNINGS)
+add_compile_options(/W3 /WX /Zi /wd4819 /utf-8 /D_CRT_SECURE_NO_WARNINGS)
 add_compile_options(
     /O2                     # Optimize for speed
     /Ob2                    # Inline aggressively

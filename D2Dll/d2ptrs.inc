@@ -42,6 +42,14 @@ D2FUNCPTR2(D2CLIENT, DLLBASE_D2CLIENT + 0x8CB90, DLLBASE_D2CLIENT + 0x8CB90, Tra
 D2FUNCPTR2(D2CLIENT, DLLBASE_D2CLIENT + 0xBE240, DLLBASE_D2CLIENT + 0x18250, GetLevelNameStub, wchar_t * __fastcall, (DWORD levelID))
 D2FUNCPTR(D2CLIENT, DLLBASE_D2CLIENT + 0x1BF20, ClickMap, void __stdcall, (DWORD mouseFlag, DWORD x, DWORD y, DWORD type))
 
+// Stand-still ("hold") flag used by ClickMap to decide whether the click
+// should move the player.  Setting it directly avoids having to synthesise
+// the configured hold key through the window message handler.
+// D2CLIENT_PlayerHold_Start / _Done / GetPlayerHold @ 0x6FAE9C50 / 0x6FAE9C20 / 0x6FAF27F0
+D2FUNCPTR(D2CLIENT, DLLBASE_D2CLIENT + 0x39C50, PlayerHoldStart, void __stdcall, ())
+D2FUNCPTR(D2CLIENT, DLLBASE_D2CLIENT + 0x39C20, PlayerHoldDone,  void __stdcall, ())
+D2FUNCPTR(D2CLIENT, DLLBASE_D2CLIENT + 0x427F0, GetPlayerHold,   int  __stdcall, ())
+
 
 D2VARPTR2(D2CLIENT,  0x6FBCC1C0, 0x6FBCCF24, AutomapLayerList,   AutomapLayer *) //所有AutomapLayer列表
 D2VARPTR2(D2CLIENT,  0x6FBCC1C4, 0x11CF28+DLLBASE_D2CLIENT, AutomapLayer,       AutomapLayer *) //当前所在的AutomapLayer
@@ -92,6 +100,7 @@ D2VARPTR(D2CLIENT, 0x6FBC9960, MouseOffsetX, int)
 D2VARPTR(D2CLIENT, 0x6FBCC418, ScreenOffsetX, int)
 D2VARPTR(D2CLIENT, 0x6FBCC414, UIPanelState, int)
 D2VARPTR(D2CLIENT, DLLBASE_D2CLIENT+0x11C3EC, AlwaysRun, int)
+D2VARPTR(D2CLIENT, DLLBASE_D2CLIENT+0x11C3E8, RunFlag, int)
 
 D2VARPTR2(D2CLIENT,  0x6FB8BC54, 0x6FBA7F98, LastMousePos,		D2_POINT_REV )//最后的鼠标位置
 D2VARPTR2(D2CLIENT,  0x6FB90EB8, 0xEE4AC+DLLBASE_D2CLIENT, CursorInvGridX,     DWORD)//最后的物品栏位置

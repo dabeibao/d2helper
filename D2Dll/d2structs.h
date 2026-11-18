@@ -196,7 +196,7 @@ struct CellContext {
 	DWORD		dwDirection;	//+08
 	DWORD		_1[10];			//+0C
 	CellFile	*pCellFile ;	//+34
-	DWORD		_2[3];			//+3C Ò»¶¨Òª´Õ×ã0x48µÄ³¤¶È£¬²»È»³õÊ¼»¯´íÎó
+	DWORD		_2[3];			//+3C ä¸€å®šè¦å‡‘è¶³0x48çš„é•¿åº¦ï¼Œä¸ç„¶åˆå§‹åŒ–é”™è¯¯
 };
 
 struct Light {
@@ -262,12 +262,12 @@ struct UnitAny {
 
 struct PvPInfo {			//size = 0x0C
 	DWORD	dwUnitId;		//+00
-	DWORD	dwFlag;			//+04	0000 Õı³£ 0001 ¿ªËø 0010 ¾²Òô 0100  ¼êÄ¬ 1000 µĞ¶Ô
+	DWORD	dwFlag;			//+04	0000 æ­£å¸¸ 0001 å¼€é” 0010 é™éŸ³ 0100  ç¼„é»˜ 1000 æ•Œå¯¹
 	PvPInfo *pNext;			//+08
 
 };
 
-struct MonsterMinion {		//Ëæ´ÓĞÅÏ¢,Ò»°ã¶¼¿Õ
+struct MonsterMinion {		//éšä»ä¿¡æ¯,ä¸€èˆ¬éƒ½ç©º
 	DWORD	dwUnitId;		//+00
 	MonsterMinion *pNext;	//+04
 
@@ -295,17 +295,17 @@ struct RosterUnit {
 };
 
 struct PetUnit {
-	DWORD	dwTxtFileNo;		//+00 ¶ÔÓ¦monstats.txµÄhcidx
-	DWORD	dwPetType;			//+04 ¶ÔÓ¦pettype.txt
+	DWORD	dwTxtFileNo;		//+00 å¯¹åº”monstats.txçš„hcidx
+	DWORD	dwPetType;			//+04 å¯¹åº”pettype.txt
 	DWORD	dwUnitId;			//+08
-	DWORD	dwOwnerId;			//+0C Ö÷ÈËGUID
+	DWORD	dwOwnerId;			//+0C ä¸»äººGUID
 	DWORD	dwFlag1;			//+10
-	DWORD	dwOffsetX;			//+14 ²»È·¶¨
-	DWORD	dwOffsetY;			//+18 ²»È·¶¨
+	DWORD	dwOffsetX;			//+14 ä¸ç¡®å®š
+	DWORD	dwOffsetY;			//+18 ä¸ç¡®å®š
 	DWORD	dwHpPercent;		//+1C
 	DWORD	dwOwerType;			//+20  
-	DWORD	dwInitSeed;			//+24  ¹ÍÓ¶Ê±Éú³É£¬²»ÔÙ±ä»¯
-	WORD	wLocaleTxtNo;		//+28  Ãû×ÖË÷Òı for pet
+	DWORD	dwInitSeed;			//+24  é›‡ä½£æ—¶ç”Ÿæˆï¼Œä¸å†å˜åŒ–
+	WORD	wLocaleTxtNo;		//+28  åå­—ç´¢å¼• for pet
 	BYTE	_1[6];				//+2A
 	PetUnit *pNext;				//+30
 };
@@ -316,12 +316,12 @@ struct StatEx {			//size 8
 	DWORD dwStatValue;
 };
 struct Stat{
-	StatEx	(*pStat)[30];	//Êµ¼Ê³¤¶ÈÓÉwStatsÈ·¶¨£¬ÒÔÊ÷½á¹¹²éÕÒ 30Ö»ÊÇÎªÁË²âÊÔ
+	StatEx	(*pStat)[30];	//å®é™…é•¿åº¦ç”±wStatsç¡®å®šï¼Œä»¥æ ‘ç»“æ„æŸ¥æ‰¾ 30åªæ˜¯ä¸ºäº†æµ‹è¯•
 	WORD	wStats;			
 	WORD	wSizeInBits;
 };
 
-// StatList ºÍStatListEx¶àÌ¬½á¹¹£¬Í¨¹ıdwListFlagÇø·Ö , 0x80000000ÎªStatListEx
+// StatList å’ŒStatListExå¤šæ€ç»“æ„ï¼Œé€šè¿‡dwListFlagåŒºåˆ† , 0x80000000ä¸ºStatListEx
 // sizeof(StatListEx) = 0x64  sizeof(StatList) = 0x40  
 struct StatList {				
 	DWORD	pMemPool;			//+00	always NULL
@@ -412,7 +412,7 @@ struct Skill {
 	DWORD	_2;				//+24
 	DWORD	dwSkillLevel;	//+28
 	DWORD	dwLevelBonus;	//+2C
-	DWORD	dwQuality;		//+30  ÖÊÁ¿ ==> »Ø³ÇÊéÖ®ÀàµÄÊıÁ¿
+	DWORD	dwQuality;		//+30  è´¨é‡ ==> å›åŸä¹¦ä¹‹ç±»çš„æ•°é‡
 	DWORD	dwFlags;		//+34
 };
 
@@ -550,7 +550,7 @@ struct UnitInventory
 
 
 
-struct TreasureClassItem {	//size = 0x1C ³¤¶ÈÒ»¶¨Òª´Õ×ã£¬²»È»Ê¹ÓÃÊ±ÓĞÎÊÌâ
+struct TreasureClassItem {	//size = 0x1C é•¿åº¦ä¸€å®šè¦å‡‘è¶³ï¼Œä¸ç„¶ä½¿ç”¨æ—¶æœ‰é—®é¢˜
 	DWORD _1[2];		//+00
 	DWORD dwThingNo;	//+08
 	struct {
@@ -694,7 +694,7 @@ struct ObjectTxt {				//size = 0x1C0
 	BYTE	_1[2];				//+CE
 	DWORD	dwSizeX;			//+D0
 	DWORD	dwSizeY;			//+D4
-	DWORD	dwFrameCnt[8];		//+D8	ĞèÒªÓÒÒÆ8Î»
+	DWORD	dwFrameCnt[8];		//+D8	éœ€è¦å³ç§»8ä½
 	WORD	wFrameDelta[8];		//+F8
 	BYTE	nCycleAnim[8];		//+108
 	BYTE	nLit[8];			//+110
@@ -790,7 +790,7 @@ struct LevelDefTxt {			//size = 0x9C
 	DWORD	dwOffsetX;			//+24
 	DWORD	dwOffsetY;			//+28
 	DWORD	dwDepend;			//+2C
-	DWORD	dwDrlgType;			//+30 1=Ëæ»úµÄÉú³É  2=¹Ì¶¨µØÍ¼ 3=Ëæ»úÉú³É£¬µ«µØÍ¼´óĞ¡²»×ö¸Ä±ä
+	DWORD	dwDrlgType;			//+30 1=éšæœºçš„ç”Ÿæˆ  2=å›ºå®šåœ°å›¾ 3=éšæœºç”Ÿæˆï¼Œä½†åœ°å›¾å¤§å°ä¸åšæ”¹å˜
 	DWORD	dwLevelType;		//+34
 	DWORD	dwSubType;			//+38
 	DWORD	dwSubTheme;			//+3C
@@ -928,7 +928,7 @@ struct RuneWordTxt {	//sizof=0x120
 	WORD wComplete;		//+80
 	WORD wLocaleTxtNo;	//+82
 	WORD wServer;		//+84
-	WORD wIType[6];		//+86 //¿É×÷ÓÃµÄÀàĞÍ
+	WORD wIType[6];		//+86 //å¯ä½œç”¨çš„ç±»å‹
 	WORD wEType[3];		//+92
 	DWORD dwRuneNo[6];	//+98
 	ItemProp Prop[7] ;	//+B0

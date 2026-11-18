@@ -2,6 +2,7 @@ set(SOURCES
     d2hmodule.cpp
     Event.cpp Timer.cpp WinTM.cpp
     KeyModule.cpp hotkey.cpp
+    TransmuteModule.cpp
     FastCast.cpp
     #AutoPotion.cpp
     hackscript.cpp hackscriptImpl.cpp
