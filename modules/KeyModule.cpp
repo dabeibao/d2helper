@@ -163,6 +163,32 @@ static void loadKeyConfig()
 
 HWND origD2Hwnd;
 
+// Keep the game window above the taskbar while it is active. The taskbar is a
+// WS_EX_TOPMOST window, so the game window has to be topmost too.
+// NOTE: D2GL detours SetWindowPos inside the game process and only forwards
+// calls whose x/y/cx/cy are all zero, hence the 0,0,0,0 + style-only flags.
+static bool windowTopmostEnabled;
+
+static void loadWindowConfig()
+{
+    windowTopmostEnabled = CfgLoad::section("helper.key").loadBool("always_on_top", false);
+    log_verbose("always_on_top = %d\n", windowTopmostEnabled);
+}
+
+static void applyWindowTopmost(bool on)
+{
+    if (origD2Hwnd == nullptr) {
+        return;
+    }
+
+    LONG    before = GetWindowLongA(origD2Hwnd, GWL_EXSTYLE);
+    SetWindowPos(origD2Hwnd, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    LONG    after = GetWindowLongA(origD2Hwnd, GWL_EXSTYLE);
+    log_verbose("window topmost %s (ex 0x%08X -> 0x%08X)\n", on ? "on" : "off",
+                (unsigned int)before, (unsigned int)after);
+}
+
 static int keyModuleInstall()
 {
     // const char * dllName = getMapDllName();
@@ -174,6 +200,7 @@ static int keyModuleInstall()
     // }
 
     loadKeyConfig();
+    loadWindowConfig();
 
     return 0;
 }
@@ -188,6 +215,25 @@ LRESULT CALLBACK keyModuleEvent(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                                 UINT_PTR uidsubclass, DWORD_PTR dwRefData)
 {
     static bool isInGame;
+
+    if (windowTopmostEnabled) {
+        switch (uMsg) {
+        case WM_ACTIVATE:
+            applyWindowTopmost(LOWORD(wParam) != WA_INACTIVE);
+            break;
+        case WM_ACTIVATEAPP:
+            applyWindowTopmost(wParam != 0);
+            break;
+        case WM_SYSKEYUP:
+            // D2GL resets the window to NOTOPMOST on Alt+Enter, re-assert it.
+            if (wParam == VK_RETURN && GetForegroundWindow() == hWnd) {
+                applyWindowTopmost(true);
+            }
+            break;
+        default:
+            break;
+        }
+    }
 
     if (!D2Util::inGame()) {
         if (isInGame) {
@@ -252,6 +298,9 @@ static void keyModuleOnLoad()
     log_trace("Window ready %p\n", hWnd);
     origD2Hwnd = hWnd;
     SetWindowSubclass(hWnd, keyModuleEvent,  SUB_ID, NULL);
+    if (windowTopmostEnabled && GetForegroundWindow() == hWnd) {
+        applyWindowTopmost(true);
+    }
 }
 
 static void keyModuleReload()
@@ -260,6 +309,8 @@ static void keyModuleReload()
     memset(hotkeyConfig, 0, sizeof(hotkeyConfig));
     memset(keyPreFunc, 0, sizeof(keyPreFunc));
     loadKeyConfig();
+    loadWindowConfig();
+    applyWindowTopmost(windowTopmostEnabled && origD2Hwnd != nullptr && GetForegroundWindow() == origD2Hwnd);
 }
 
 void keyRegisterHotkey(uint32_t hotkey, bool (*func)(struct HotkeyConfig * config), void * ctx)

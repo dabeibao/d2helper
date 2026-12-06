@@ -2,6 +2,7 @@
 .vs
 Release
 build
+build-*
 Debug
 GTAGS
 GRTAGS

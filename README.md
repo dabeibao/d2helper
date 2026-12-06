@@ -1,9 +1,17 @@
 # D2工具箱
 
-仅用于客户端(Diablo II 1.13c)。配置文件是dll所在目录的d2ext.ini
+仅用于客户端（Diablo II 1.13c 及 PD2）。配置文件是 dll 所在目录的 d2ext.ini。
 
 本插件仅供研究学习与离线单机游戏使用。  
 **严禁将本项目用于任何商业用途或在线作弊行为。**
+
+## 安装
+
+1. 把 `d2helper.dll` 和 `d2ext.ini` 放到同一个插件目录（例如 D2HD 的 `D2HD` 目录），由加载器加载。
+2. 配置和日志都按 dll 所在目录定位：`d2ext.ini`、`d2helper.log`、`D2RegSim.ini`。
+3. 修改配置后按 `[helper.key] reload`（默认 `CTRL+L`）重新加载，无需重启游戏。
+
+PD2（Project Diablo 2）使用单独的 `pd2helper.dll`：部署时改名为 `d2helper.dll`。它会检测 `ProjectDiablo.dll` 并使用 PD2 的按键表；原版 1.13c 直接用 `d2helper.dll`。
 
 ## 全局配置
 
@@ -22,6 +30,9 @@ verbose = 0
 [helper.key]
 ;; 按下CTRL和L重新加载配置
 reload = CTRL+L
+
+;;; 游戏窗口在激活时置顶（可压在任务栏之上），失焦自动取消；默认关闭
+always_on_top = 0
 
 [helper.transmute]
 ;;; 是否开启合成快捷键
@@ -153,3 +164,29 @@ enable = false
 ;;; 加载的脚本名字。默认d2hack.script
 ;; file = d2hack.script
 ```
+
+## 从源码构建
+
+需要 Visual Studio 2022 的 x86 工具链、CMake 3.18+ 和 Ninja。源码在发布包的 `src/` 目录（仓库根目录同构，下文的 `<源码目录>` 在包内是 `src`，在仓库里是 `.`）。
+
+``` bat
+call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars32.bat"
+cmake -S <源码目录> -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+产物：
+
+- `build\d2helper.dll`：原版 1.13c
+- `build\pd2helper.dll`：PD2 版本，部署时改名为 `d2helper.dll`
+- `build\loadscript.dll`：独立的 d2hack.script 加载器（可选）
+- `build\test_helper.exe`：加载测试程序
+
+`-DWITH_REGSIM=OFF` 可关闭注册表沙盒（默认开启）。
+
+## 发布包内容
+
+- `d2helper.dll` / `pd2helper.dll`：运行时
+- `d2ext.ini`：带注释的配置模板
+- `examples/`：`D2RegSim.ini` 示例与技能 id 表
+- `src/`：完整源码，可直接按上一节构建
